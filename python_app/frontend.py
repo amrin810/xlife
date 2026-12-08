@@ -870,7 +870,7 @@ async def main(page: ft.Page) -> None:
         while running:
             if session["token"]:
                 await fetch_state()
-            await asyncio.sleep(3)
+            await asyncio.sleep(15)
 
     page.run_task(poll_loop)
 

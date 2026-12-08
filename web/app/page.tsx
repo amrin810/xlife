@@ -78,6 +78,7 @@ export default function DashboardPage() {
   const [chartType, setChartType] = useState<"line" | "bar">("line");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [controlError, setControlError] = useState<string | null>(null);
+  const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const limitsDirtyRef = useRef(false);
   const [aiInsight, setAiInsight] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -95,13 +96,23 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!db || !user) return;
+    setFirestoreError(null);
 
-    const unsubLatest = onSnapshot(doc(db, "telemetry", "latest"), (snap) => {
-      if (snap.exists()) {
-        setLatest(snap.data() as SensorReading);
-        setNow(Date.now());
-      }
-    });
+    const handleSnapshotError = (err: Error) => {
+      setFirestoreError(err.message);
+    };
+
+    const unsubLatest = onSnapshot(
+      doc(db, "telemetry", "latest"),
+      (snap) => {
+        setFirestoreError(null);
+        if (snap.exists()) {
+          setLatest(snap.data() as SensorReading);
+          setNow(Date.now());
+        }
+      },
+      handleSnapshotError
+    );
 
     const ticker = setInterval(() => setNow(Date.now()), 5000);
 
@@ -110,28 +121,40 @@ export default function DashboardPage() {
       orderBy("ts", "desc"),
       limit(40)
     );
-    const unsubHistory = onSnapshot(historyQuery, (snap) => {
-      const rows = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<HistoryPoint, "id">) }))
-        .sort((a, b) => a.ts - b.ts);
-      setHistory(rows);
-    });
+    const unsubHistory = onSnapshot(
+      historyQuery,
+      (snap) => {
+        const rows = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<HistoryPoint, "id">) }))
+          .sort((a, b) => a.ts - b.ts);
+        setHistory(rows);
+      },
+      handleSnapshotError
+    );
 
-    const unsubLimits = onSnapshot(doc(db, "config", "limits"), (snap) => {
-      if (snap.exists()) {
-        const merged = { ...DEFAULT_LIMITS, ...snap.data() } as SystemLimits;
-        setLimits(merged);
-        if (!limitsDirtyRef.current) {
-          setLimitDraft(merged);
+    const unsubLimits = onSnapshot(
+      doc(db, "config", "limits"),
+      (snap) => {
+        if (snap.exists()) {
+          const merged = { ...DEFAULT_LIMITS, ...snap.data() } as SystemLimits;
+          setLimits(merged);
+          if (!limitsDirtyRef.current) {
+            setLimitDraft(merged);
+          }
         }
-      }
-    });
+      },
+      handleSnapshotError
+    );
 
-    const unsubControl = onSnapshot(doc(db, "control", "pump"), (snap) => {
-      if (snap.exists()) {
-        setControl({ ...DEFAULT_CONTROL, ...snap.data() } as PumpControl);
-      }
-    });
+    const unsubControl = onSnapshot(
+      doc(db, "control", "pump"),
+      (snap) => {
+        if (snap.exists()) {
+          setControl({ ...DEFAULT_CONTROL, ...snap.data() } as PumpControl);
+        }
+      },
+      handleSnapshotError
+    );
 
     return () => {
       clearInterval(ticker);
@@ -440,6 +463,16 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {firestoreError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>Firestore error: {firestoreError}</span>
+        </div>
+      )}
+
       {!espConnected && (
         <div
           role="status"
@@ -447,7 +480,7 @@ export default function DashboardPage() {
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
-            ESP32 is offline or not sending live data (no update in the last 20s). Live cards stay hidden until real ESP32 data arrives.
+            ESP32 is offline or not sending live data (no update in the last 45s). Live cards stay hidden until real ESP32 data arrives.
           </span>
         </div>
       )}

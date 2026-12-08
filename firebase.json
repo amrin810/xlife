@@ -11,10 +11,10 @@
       "emailPassword": true,
       "googleSignIn": {
         "oAuthBrandDisplayName": "Green Life",
-        "supportEmail": "rafialamwork786@gmail.com",
+        "supportEmail": "amrinsaba2024@gmail.com",
         "authorizedRedirectUris": [
-          "https://green-life-1436d.firebaseapp.com/__/auth/handler",
-          "http://localhost:3000"
+          "https://xlife-9beb2.firebaseapp.com/__/auth/handler",
+          "http://localhost"
         ]
       }
     }

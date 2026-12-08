@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // ===============================================================
-// Assumed Data Model (Project: green-life-1436d, DB: greenlife-db)
+// Assumed Data Model (Project: xlife-9beb2, DB: greenlife-db)
 // ===============================================================
 //
 // Collection: telemetry

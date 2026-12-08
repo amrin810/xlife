@@ -103,8 +103,8 @@ flowchart LR
 
 </details>
 
-## 2. Firebase Project (`green-life-1436d`)
-- Web App registered: `greenlife-web` (`1:214170718127:web:3071937fe7026ea7e3695a`)
+## 2. Firebase Project (`xlife-9beb2`)
+- Web App registered: `greenlife-web` (`1:239872981086:web:562edb6a0bb22c4a5f9ccf`)
 - Cloud Firestore database: `greenlife-db` (Enterprise Native, `asia-southeast1`)
 - Rules & Indexes: [firestore.rules](./firestore.rules) & [firestore.indexes.json](./firestore.indexes.json)
 - Auth providers: Email/Password & Google Sign-In (create one Email/Password user for ESP32, and sign in via Email/Password or Google on the web app).
@@ -118,3 +118,6 @@ npm test
 npm run dev
 ```
 Deploy `web/` to **Vercel**, add the same environment variables from `web/.env.example`, and add your Vercel domain under Firebase Console → Authentication → Settings → Authorized domains (needed for Google Sign-In).
+
+
+#~ M R X ~

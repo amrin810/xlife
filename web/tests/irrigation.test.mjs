@@ -49,8 +49,8 @@ test("toCsv formats header and rows cleanly", () => {
 });
 
 test("isEspConnected treats recent heartbeat as connected and stale/missing as offline", () => {
-  const now = 1_764_060_020_000;
-  assert.equal(isEspConnected(now - 5000, now), true);
-  assert.equal(isEspConnected(now - 25000, now), false);
+  const now = 1_764_060_050_000;
+  assert.equal(isEspConnected(now - 15000, now), true);
+  assert.equal(isEspConnected(now - 50000, now), false);
   assert.equal(isEspConnected(undefined, now), false);
 });

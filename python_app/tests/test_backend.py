@@ -52,7 +52,7 @@ class FakeFirestoreTransport:
 
         if url.endswith("documents/history") and request.method == "POST":
             body = __import__("json").loads(request.read())
-            body["name"] = f"projects/green-life-1436d/databases/greenlife-db/documents/history/h{len(self.history)+1}"
+            body["name"] = f"projects/xlife-9beb2/databases/greenlife-db/documents/history/h{len(self.history)+1}"
             self.history.append(body)
             return httpx.Response(200, json=body)
 
@@ -68,7 +68,7 @@ class FakeFirestoreTransport:
 class BackendTests(unittest.TestCase):
     def setUp(self) -> None:
         os.environ["FIREBASE_API_KEY"] = "test-api-key"
-        os.environ["FIREBASE_PROJECT_ID"] = "green-life-1436d"
+        os.environ["FIREBASE_PROJECT_ID"] = "xlife-9beb2"
         os.environ["FIREBASE_FIRESTORE_DATABASE_ID"] = "greenlife-db"
         os.environ.pop("GEMINI_API_KEY", None)
 

@@ -1,6 +1,6 @@
 /*
  * IoT Micro-Climate Monitoring System with Data Logging & Precision Agriculture
- * ESP32 + Cloud Firestore (green-life-1436d / greenlife-db via Firebase_ESP_Client)
+ * ESP32 + Cloud Firestore (xlife-9beb2 / greenlife-db via Firebase_ESP_Client)
  */
 
 #include <WiFi.h>
@@ -15,7 +15,7 @@
 #include "secrets.h"
 
 // ---------------- FIREBASE PROJECT ----------------
-#define FIREBASE_PROJECT_ID   "green-life-1436d"
+#define FIREBASE_PROJECT_ID   "xlife-9beb2"
 #define FIRESTORE_DATABASE_ID "greenlife-db"
 
 // ---------------- PIN MAPPING ----------------
@@ -66,9 +66,13 @@ float lastTankCm = 0.0f;
 bool dhtOk = false, usOk = false, hasValidRead = false;
 
 unsigned long lastSensorMs = 0;
+unsigned long lastSerialMs = 0;
 unsigned long lastLatestPushMs = 0;
 unsigned long lastSyncDownMs = 0;
+unsigned long lastLimitsSyncMs = 0;
 unsigned long lastHistoryMs = 0;
+bool firstLatestSent = false;
+bool firstLimitsSynced = false;
 bool firstHistorySent = false;
 bool fbReady = false;
 bool bmpOk = false;
@@ -216,37 +220,41 @@ void printSerialReport() {
                 limits.tankMinPercent, limits.logIntervalMin);
 }
 
-void syncFromFirestore() {
+void syncFromFirestore(bool syncLimits) {
   if (!Firebase.ready()) return;
 
-  if (Firebase.Firestore.getDocument(&fbdo, FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID, "config/limits")) {
-    FirebaseJson json;
-    json.setJsonData(fbdo.payload());
-    double val = 0;
-    bool changed = false;
-    if (readFirestoreNumber(json, "soilMin", val) && (int)val != limits.soilMin) {
-      limits.soilMin = (int)val;
-      changed = true;
+  if (syncLimits) {
+    firstLimitsSynced = true;
+    lastLimitsSyncMs = millis();
+    if (Firebase.Firestore.getDocument(&fbdo, FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID, "config/limits")) {
+      FirebaseJson json;
+      json.setJsonData(fbdo.payload());
+      double val = 0;
+      bool changed = false;
+      if (readFirestoreNumber(json, "soilMin", val) && (int)val != limits.soilMin) {
+        limits.soilMin = (int)val;
+        changed = true;
+      }
+      if (readFirestoreNumber(json, "soilMax", val) && (int)val != limits.soilMax) {
+        limits.soilMax = (int)val;
+        changed = true;
+      }
+      if (readFirestoreNumber(json, "tempMax", val) && fabsf((float)val - limits.tempMax) > 0.01f) {
+        limits.tempMax = (float)val;
+        changed = true;
+      }
+      if (readFirestoreNumber(json, "tankMinPercent", val) && (int)val != limits.tankMinPercent) {
+        limits.tankMinPercent = (int)val;
+        changed = true;
+      }
+      if (readFirestoreNumber(json, "logIntervalMin", val) && (int)val >= 1 && (int)val != limits.logIntervalMin) {
+        limits.logIntervalMin = (int)val;
+        changed = true;
+      }
+      if (changed) saveLimitsLocally();
+    } else if (fbdo.httpCode() != 404) {
+      Serial.printf("[Firestore] config/limits error (%d): %s\n", fbdo.httpCode(), fbdo.errorReason().c_str());
     }
-    if (readFirestoreNumber(json, "soilMax", val) && (int)val != limits.soilMax) {
-      limits.soilMax = (int)val;
-      changed = true;
-    }
-    if (readFirestoreNumber(json, "tempMax", val) && fabsf((float)val - limits.tempMax) > 0.01f) {
-      limits.tempMax = (float)val;
-      changed = true;
-    }
-    if (readFirestoreNumber(json, "tankMinPercent", val) && (int)val != limits.tankMinPercent) {
-      limits.tankMinPercent = (int)val;
-      changed = true;
-    }
-    if (readFirestoreNumber(json, "logIntervalMin", val) && (int)val >= 1 && (int)val != limits.logIntervalMin) {
-      limits.logIntervalMin = (int)val;
-      changed = true;
-    }
-    if (changed) saveLimitsLocally();
-  } else if (fbdo.httpCode() != 404) {
-    Serial.printf("[Firestore] config/limits error (%d): %s\n", fbdo.httpCode(), fbdo.errorReason().c_str());
   }
 
   if (Firebase.Firestore.getDocument(&fbdo, FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID, "control/pump")) {
@@ -377,18 +385,23 @@ void loop() {
     initCloud();
   }
 
+  if (now - lastSerialMs >= 5000) {
+    lastSerialMs = now;
+    printSerialReport();
+  }
+
   if (fbReady && WiFi.status() == WL_CONNECTED) {
-    if (now - lastSyncDownMs >= 3000) {
+    // Poll pump control every 10s and limits every 60s to stay well within Spark free quota.
+    if (!firstLimitsSynced || (now - lastSyncDownMs >= 10000)) {
       lastSyncDownMs = now;
-      syncFromFirestore();
+      bool syncLimits = (!firstLimitsSynced || (now - lastLimitsSyncMs >= 60000UL));
+      syncFromFirestore(syncLimits);
     }
     bool timeSynced = (time(nullptr) >= 1700000000);
-    if (now - lastLatestPushMs >= 5000) {
+    if (timeSynced && hasValidRead && (!firstLatestSent || (now - lastLatestPushMs >= 15000))) {
+      firstLatestSent = true;
       lastLatestPushMs = now;
-      printSerialReport();
-      if (timeSynced && hasValidRead) {
-        pushLatestToFirestore();
-      }
+      pushLatestToFirestore();
     }
     unsigned long intervalMs = (unsigned long)limits.logIntervalMin * 60000UL;
     if (timeSynced && hasValidRead && (!firstHistorySent || (now - lastHistoryMs >= intervalMs))) {
@@ -396,8 +409,5 @@ void loop() {
       lastHistoryMs = now;
       pushHistoryToFirestore();
     }
-  } else if (now - lastLatestPushMs >= 5000) {
-    lastLatestPushMs = now;
-    printSerialReport();
   }
 }

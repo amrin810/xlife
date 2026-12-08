@@ -58,7 +58,7 @@ export function validateLimits(limits) {
   return null;
 }
 
-export function isEspConnected(updatedAt, now = Date.now(), maxAgeMs = 20000) {
+export function isEspConnected(updatedAt, now = Date.now(), maxAgeMs = 45000) {
   return typeof updatedAt === "number" && updatedAt > 0 && now - updatedAt <= maxAgeMs;
 }
 
